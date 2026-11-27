@@ -25,7 +25,7 @@
     conform-nvim.settings.formatters_by_ft.markdown = ["flowmark"];
     conform-nvim.settings.formatters.flowmark = {
       command = lib.getExe pkgs.flowmark-rs;
-      args = ["--semantic" "--cleanups" "--smartquotes" "--ellipses" "-"];
+      args = ["-"];
       stdin = true;
     };
 
