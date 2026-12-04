@@ -1,5 +1,6 @@
 {pkgs, ...}: {
   home.packages = [pkgs.maki];
+  home.file.".agents/skills/protocol-review/SKILL.md".source = ./pi/skills/protocol-review/SKILL.md;
 
   home.file.".config/maki/mcp.toml".text = ''
     [mcp.linear]
@@ -17,18 +18,20 @@
         compaction_buffer = 102000,
       },
       provider = {
-        default_model = "openai/gpt-5.6-terra",
+        default_model = "openai/gpt-6.2-sol",
         allowed_models = {
-          "openai/gpt-6.1-sol",
+          "openai/gpt-6.2-sol",
           "openai/gpt-6-luna",
-          "openai/gpt-5.6-terra",
-          "openai/gpt-6-astra",
+          "openai/gpt-6.1-terra",
+          "openai/gpt-6.2-astra",
         },
       }
     })
 
     require("review-pr")
     require("semble")
+
+    maki.pack.add({ "https://github.com/yonatanofek101/maki-herdr" })
 
     maki.defer_fn(function()
       maki.keymap.set({ "n", "i" }, "<C-p>", function()

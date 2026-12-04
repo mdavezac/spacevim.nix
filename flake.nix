@@ -47,7 +47,11 @@
     llm-agents-nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
     maki = {
-      url = "github:tontinton/maki/v0.7.0";
+      url = "github:tontinton/maki/v0.7.4";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    linear-cli = {
+      url = "github:schpet/linear-cli/v4.0.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -64,9 +68,10 @@
       in {
         codex = llm-agent-pkgs.codex;
         codex-acp = llm-agent-pkgs.codex-acp;
-        pi = llm-agent-pkgs.pi;
+        pi = llm-agent-pkgs.pi.override {useBun = false;};
       })
       (_: _: {maki = inputs.maki.packages.${system}.default;})
+      (_: _: {linear = inputs.linear-cli.packages.${system}.linear;})
       (import ./packages/pi-agent-rust.nix)
       (import ./packages/pyrefly.nix)
       (import ./packages/flowmark.nix)
@@ -74,6 +79,7 @@
       (import ./packages/mdr.nix)
       (import ./packages/mdx.nix)
       (import ./packages/tsk.nix)
+      (import ./packages/projections.nix)
     ];
   in {
     nixosConfigurations.loubakgou = let
@@ -159,7 +165,7 @@
             ./home/stylix.nix
             ./home/ipython.nix
           ];
-          home.packages = [pkgs.tsk pkgs.mdr pkgs.mdx pkgs.btop];
+          home.packages = [pkgs.tsk pkgs.mdr pkgs.mdx pkgs.btop pkgs.projections pkgs.linear];
         }
       ];
       configuration = name:

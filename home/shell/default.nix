@@ -5,6 +5,7 @@
 }: {
   imports = [./zellij.nix ./git.nix ./tmux.nix ./maki.nix];
   home.packages = [pkgs.pi pkgs.semble];
+  home.file.".pi/agent/skills/protocol-review/SKILL.md".source = ./pi/skills/protocol-review/SKILL.md;
 
   programs.codex = {
     enable = true;
@@ -44,6 +45,7 @@
         ' > "$out"
       ''
     }
+    ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "$env.PATH = ($env.PATH | append '/opt/homebrew/bin')"}
   '';
 
   programs.starship = {
