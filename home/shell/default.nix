@@ -6,6 +6,9 @@
   imports = [./zellij.nix ./git.nix ./tmux.nix ./maki.nix];
   home.packages = [pkgs.pi pkgs.semble];
   home.file.".pi/agent/skills/protocol-review/SKILL.md".source = ./pi/skills/protocol-review/SKILL.md;
+  home.file.".config/linear/linear.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    source = ../../.linear.toml;
+  };
 
   programs.codex = {
     enable = true;
@@ -14,6 +17,7 @@
 
   programs.nushell = {
     enable = true;
+    loadSessionVariables = false;
     configFile.source = ./config.nu;
     environmentVariables.SHELL = "nu";
     envFile.source = ./env.nu;

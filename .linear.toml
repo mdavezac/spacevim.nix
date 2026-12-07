@@ -1,0 +1,6 @@
+# linear cli
+# https://github.com/schpet/linear-cli
+
+workspace = "catapult-labs"
+team_id = "C"
+issue_sort = "priority"

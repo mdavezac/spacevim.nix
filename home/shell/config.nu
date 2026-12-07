@@ -275,4 +275,164 @@ export def run-tracked [
 }
 
 
+# Pick an assigned Linear issue, then open its branch in a Rex tab backed by a Git worktree.
+export def linear-worktree [
+    --team: string = "Catapult"
+    --repo: string
+    --worktree-root: string = "~/catapult/worktrees"
+] {
+    if ($env.REX_BLOCK? | is-empty) {
+        error make {msg: "linear-worktree must be run from a Rex terminal"}
+    }
+
+    let repo_path = $repo | default $env.PWD
+    let repo_result = (^git -C $repo_path rev-parse --show-toplevel | complete)
+    if $repo_result.exit_code != 0 {
+        error make {msg: $"Not inside a Git repository: ($repo_result.stderr | str trim)"}
+    }
+    let repo_root = $repo_result.stdout | str trim
+
+    let issues_result = (^linear issue mine --team $team --state unstarted --state started --json --no-pager | complete)
+    if $issues_result.exit_code != 0 {
+        error make {msg: $"Could not load Linear issues: ($issues_result.stderr | str trim)"}
+    }
+    let issues = try { $issues_result.stdout | from json } catch {|err|
+        error make {msg: $"Linear returned invalid JSON: ($err.msg)"}
+    }
+    if ($issues | is-empty) {
+        print "No assigned unstarted or started issues."
+        return
+    }
+
+    # Fetch complete issue bodies and branch names in one batched CLI request.
+    let issue_ids = $issues | get identifier
+    let details_result = (^linear issue view --no-comments --json ...$issue_ids | complete)
+    if $details_result.exit_code != 0 {
+        error make {msg: $"Could not load issue details: ($details_result.stderr | str trim)"}
+    }
+    let details = try { $details_result.stdout | from json } catch {|err|
+        error make {msg: $"Linear returned invalid issue details JSON: ($err.msg)"}
+    }
+
+    let rows = $issues | each {|issue|
+        let detail = $details | where identifier == $issue.identifier | first
+        {
+            identifier: $issue.identifier
+            title: $issue.title
+            state: ($issue.state | get -o name | default "Unknown")
+            priority: ($issue.priorityLabel | default "No priority")
+            description: ($detail.description | default "_No issue description._")
+            branch: ($detail.branchName | default "")
+            url: $issue.url
+        }
+    }
+
+    let picker = $rows
+        | tui search --fuzzy --columns [identifier title] --bind /
+        | tui split --ratio 55 [
+            (tui table --id issues --columns [identifier title state priority])
+            (tui preview --from issues {|row|
+                [
+                    $"# ($row.identifier) — ($row.title)"
+                    ""
+                    $"**State:** ($row.state)  ·  **Priority:** ($row.priority)"
+                    ""
+                    $row.description
+                    ""
+                    $"Branch: `($row.branch)`"
+                    ""
+                    $row.url
+                ] | str join "\n"
+            })
+        ]
+        | tui run
+
+    if $picker.action != "submit" or ($picker.selected | is-empty) {
+        return
+    }
+    let selected = $picker.selected
+
+    let branch = $selected.branch
+    if ($branch | is-empty) {
+        error make {msg: $"Linear has no suggested branch name for ($selected.identifier)"}
+    }
+    let branch_check = (^git -C $repo_root check-ref-format --branch $branch | complete)
+    if $branch_check.exit_code != 0 {
+        error make {msg: $"Linear returned an invalid branch name: ($branch)"}
+    }
+
+    let worktrees_result = (^git -C $repo_root worktree list --porcelain | complete)
+    if $worktrees_result.exit_code != 0 {
+        error make {msg: $"Could not list Git worktrees: ($worktrees_result.stderr | str trim)"}
+    }
+    let worktrees = $worktrees_result.stdout
+        | parse --regex '(?ms)^worktree (?<path>[^\n]+)\nHEAD [^\n]+(?:\nbranch refs/heads/(?<branch>[^\n]+))?'
+    let matching_worktrees = $worktrees | where {|worktree|
+        ($worktree | get -o branch | default "") == $branch
+    }
+
+    let worktree_path = if ($matching_worktrees | is-not-empty) {
+        ($matching_worktrees | first).path
+    } else {
+        let root = $worktree_root | path expand
+        let repo_name = $repo_root | path basename
+        let issue_path = $branch | str replace --all "/" "-"
+        let parent = $root | path join $repo_name
+        let path = $parent | path join $issue_path
+        if ($path | path exists) {
+            error make {msg: $"Worktree destination already exists but is not registered: ($path)"}
+        }
+        mkdir $parent
+
+        let local_ref = (^git -C $repo_root show-ref --verify --quiet $"refs/heads/($branch)" | complete)
+        let remote_ref = (^git -C $repo_root show-ref --verify --quiet $"refs/remotes/origin/($branch)" | complete)
+        let add_result = if $local_ref.exit_code == 0 {
+            ^git -C $repo_root worktree add $path $branch | complete
+        } else if $remote_ref.exit_code == 0 {
+            ^git -C $repo_root worktree add --track -b $branch $path $"origin/($branch)" | complete
+        } else {
+            let head_result = (^git -C $repo_root symbolic-ref --quiet --short refs/remotes/origin/HEAD | complete)
+            let base_branch = if $head_result.exit_code == 0 {
+                $head_result.stdout | str trim | str replace --regex '^origin/' ''
+            } else {
+                "main"
+            }
+            let fetch_result = (^git -C $repo_root fetch origin $base_branch | complete)
+            if $fetch_result.exit_code != 0 {
+                error make {msg: $"Could not fetch origin/($base_branch): ($fetch_result.stderr | str trim)"}
+            }
+            ^git -C $repo_root worktree add -b $branch $path $"origin/($base_branch)" | complete
+        }
+        if $add_result.exit_code != 0 {
+            error make {msg: $"Could not create worktree: ($add_result.stderr | str trim)"}
+        }
+        $path
+    }
+
+    let label = $"($selected.identifier) ($selected.title)"
+    let open_result = (^rex window new $label --cwd $worktree_path --json | complete)
+    if $open_result.exit_code != 0 {
+        error make {msg: $"Created/found worktree at ($worktree_path), but could not open a Rex tab: ($open_result.stderr | str trim)"}
+    }
+    print $"Opened ($selected.identifier) in a Rex tab at ($worktree_path)"
+}
+
+# Report interactive command status only in a Rex terminal, not in a nested multiplexer.
+if $nu.is-interactive and $env.TERM_PROGRAM? == "rex" and ($env.REX_BLOCK? | is-not-empty) and (is-terminal --stdout) and ("TMUX" not-in $env) and ("ZELLIJ" not-in $env) {
+    $env.config.hooks.pre_execution = ($env.config.hooks.pre_execution | append {||
+        if (commandline | str trim | is-not-empty) {
+            $env.NU_REX_COMMAND_PENDING = true
+            print --no-newline "\u{001b}]7501;state=working:id=nushell:app=nushell\u{0007}"
+        }
+    })
+    # Read the command's result before other prompt hooks can run external commands.
+    $env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt | prepend {||
+        if ($env.NU_REX_COMMAND_PENDING? | default false) {
+            hide-env NU_REX_COMMAND_PENDING
+            let state = if $env.LAST_EXIT_CODE == 0 { "done" } else { "error" }
+            print --no-newline $"\u{001b}]7501;state=($state):id=nushell:app=nushell\u{0007}"
+        }
+    })
+}
+
 $env.config.hooks.pre_prompt = ($env.config.hooks.pre_prompt | append { || rename-tmux-session })
