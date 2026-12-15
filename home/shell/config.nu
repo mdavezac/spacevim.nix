@@ -189,6 +189,10 @@ $env.config = {
 }
 
 
+export def pa [...args: string] {
+  ^$"($env.HOME)/.local/bin/pax" ...$args
+}
+
 def session-names [] {
   let directories = fd "" ...([ "~/catapult" "~/personal" "~/kagenova"] | each { path expand } | where { path exists }) --max-depth 1 -t d | lines | each { $in | path basename }
   let tmux_sessions = do -i { tmux list-sessions -F '#{session_name}' } | complete | get stdout | lines

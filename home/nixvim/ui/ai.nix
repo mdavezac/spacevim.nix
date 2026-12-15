@@ -22,12 +22,22 @@
     # herdr starts the sidebar daemon directly, bypassing an interactive shell.
     # Only enable direnv when the agent's Git workspace explicitly has an .envrc.
     repo_root="$(${pkgs.git}/bin/git rev-parse --show-toplevel 2>/dev/null || true)"
-    if [ -n "$repo_root" ] && [ -f "$repo_root/.envrc" ]; then
-      exec ${pkgs.direnv}/bin/direnv exec "$repo_root" nvim "$@"
+    # Use a deterministic project socket so link handlers can find this instance.
+    socket_args=()
+    if [ -n "$repo_root" ]; then
+      socket_dir="$HOME/.local/state/nvim/herdr"
+      mkdir -p "$socket_dir"
+      socket="$socket_dir/$(${pkgs.coreutils}/bin/printf '%s' "$repo_root" | ${pkgs.coreutils}/bin/sha256sum | ${pkgs.coreutils}/bin/cut -c1-16).sock"
+      if [ ! -S "$socket" ]; then
+        socket_args=(--listen "$socket")
+      fi
     fi
     # Use the profile's Nixvim wrapper, not pkgs.neovim: the latter lacks the
     # packaged plugin runtime required by the generated init.lua.
-    exec nvim "$@"
+    if [ -n "$repo_root" ] && [ -f "$repo_root/.envrc" ]; then
+      exec ${pkgs.direnv}/bin/direnv exec "$repo_root" nvim "''${socket_args[@]}" "$@"
+    fi
+    exec nvim "''${socket_args[@]}" "$@"
   '';
 in {
   programs.nixvim = {

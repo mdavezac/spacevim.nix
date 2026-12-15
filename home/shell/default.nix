@@ -49,7 +49,10 @@
         ' > "$out"
       ''
     }
-    ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "$env.PATH = ($env.PATH | append '/opt/homebrew/bin')"}
+    source ${./completions.nu}
+    ${lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
+      $env.PATH = ($env.PATH | append '/opt/homebrew/bin' | append ($env.HOME | path join '.local' 'bin'))
+    ''}
   '';
 
   programs.starship = {

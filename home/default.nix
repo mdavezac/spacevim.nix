@@ -15,6 +15,7 @@
   # TODO please change the username & home directory to your own
   home.username = "mdavezac";
   home.homeDirectory = "/home/mdavezac";
+  home.sessionPath = lib.optionals pkgs.stdenv.isDarwin ["$HOME/.local/bin"];
   home.file.".config/rio/themes" = {
     source = "${rio-themes}/rio";
     recursive = false;
