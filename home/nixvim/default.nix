@@ -9,7 +9,8 @@
   programs.nixvim = {
     enable = true;
     defaultEditor = true;
-    nixpkgs.useGlobalPackages = true;
+    nixpkgs.useGlobalPackages = false;
+    nixpkgs.config.allowUnfree = true;
     performance = {
       combinePlugins = {
         enable = true;

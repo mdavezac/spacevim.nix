@@ -2,8 +2,12 @@
   pkgs,
   lib,
   rio-themes,
+  overlays,
   ...
 }: {
+  nixpkgs.config.allowUnfree = true;
+  nixpkgs.overlays = overlays;
+
   imports = [
     ./shell
     # ./niri.nix
@@ -81,7 +85,7 @@
     ];
   };
 
-  services.gpg-agent.pinentryPackage = pkgs.pinentry-gnome3;
+  services.gpg-agent.pinentry.package = pkgs.pinentry-gnome3;
 
   # This value determines the home Manager release that your
   # configuration is compatible with. This helps avoid breakage

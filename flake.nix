@@ -1,6 +1,11 @@
 {
   description = "Big Neovim Energy";
 
+  nixConfig = {
+    extra-substituters = ["https://cache.numtide.com"];
+    extra-trusted-public-keys = ["niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     home-manager.url = "github:nix-community/home-manager";
@@ -38,13 +43,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Keep the Codex CLI and ACP bridge in sync with each other. These are
-    # consumed directly from llm-agents' package set and its nixpkgs input.
-    llm-agents = {
-      url = "github:numtide/llm-agents.nix";
-      inputs.nixpkgs.follows = "llm-agents-nixpkgs";
-    };
-    llm-agents-nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Use llm-agents' own locked nixpkgs for compatible toolchains and outputs
+    # that match the Numtide binary cache.
+    llm-agents.url = "github:numtide/llm-agents.nix";
 
     maki = {
       url = "github:tontinton/maki/v0.7.4";
@@ -60,6 +61,7 @@
     mkNixvimPkgs = system:
       import inputs.nixvim.inputs.nixpkgs {
         inherit system;
+        config.allowUnfree = true;
       };
     mk-overlays = system: _: [
       (_: _: {nuscripts = inputs.nuscripts;})
@@ -108,6 +110,7 @@
             programs.nix-ld.enable = true;
             # programs.nix-ld.libraries = [];
             nixpkgs.overlays = mk-overlays system nixpkgs;
+            home-manager.useGlobalPkgs = false;
             home-manager.useUserPackages = true;
 
             # TODO replace ryan with your own username
@@ -131,6 +134,7 @@
               rio-themes = inputs.rio-themes;
               herdrNvim = inputs.herdr-nvim;
               herdrNvimNav = inputs.herdr-nvim-nav;
+              overlays = mk-overlays system nixpkgs;
               inherit nixvimPkgs;
             };
           }
@@ -158,7 +162,7 @@
           stylix.targets.kde.enable = false;
           stylix.targets.xfce.enable = false;
           imports = [
-            # {services.gpg-agent.pinentryPackage = s.defaultpkgs.pinentry-curses;}
+            # {services.gpg-agent.pinentry.package = s.defaultpkgs.pinentry-curses;}
             ./home/shell
             ./home/helix.nix
             ./home/nixvim
@@ -174,6 +178,7 @@
           extraSpecialArgs = {
             herdrNvim = inputs.herdr-nvim;
             herdrNvimNav = inputs.herdr-nvim-nav;
+            overlays = mk-overlays system nixpkgs;
             inherit nixvimPkgs;
           };
           modules =

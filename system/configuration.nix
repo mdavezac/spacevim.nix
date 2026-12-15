@@ -49,6 +49,7 @@
   # Enable the GNOME Desktop Environment.
   services.xserver.displayManager.gdm.enable = true;
   services.xserver.desktopManager.gnome.enable = true;
+  services.flatpak.enable = true;
 
   programs.niri.enable = false;
   programs.hyprland.enable = false;
@@ -63,7 +64,7 @@
 
   services.supergfxd.enable = true;
   services.asusd.enable = true;
-  services.asusd.enableUserService = true;
+  # services.asusd.enableUserService = true;
 
   # Enable CUPS to print documents.
   services.printing.enable = true;
@@ -124,8 +125,8 @@
 
   nix.settings.experimental-features = ["nix-command" "flakes"];
   nix.extraOptions = ''
-    extra-substituters = https://devenv.cachix.org
-    extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
+    extra-substituters = https://devenv.cachix.org https://cache.numtide.com
+    extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw= niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g=
   '';
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
