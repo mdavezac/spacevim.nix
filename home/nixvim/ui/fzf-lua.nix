@@ -1,13 +1,23 @@
 {
+  programs.nixvim.keymaps = [
+    {
+      mode = "n";
+      key = "<leader><space>";
+      action.__raw = ''
+        function()
+          local cwd = vim.fn.fnamemodify(vim.fn.getcwd(), ":~")
+          -- The trailing slash tells pathshorten to abbreviate the last directory too.
+          local prompt = vim.fn.pathshorten(cwd:gsub("/+$", "") .. "/", 1)
+          require("fzf-lua").files({ cwd_prompt = false, prompt = prompt })
+        end
+      '';
+      options.desc = "Find project file";
+    }
+  ];
+
   programs.nixvim.plugins.fzf-lua = {
     enable = true;
     keymaps = {
-      "<leader><space>" = {
-        action = "files";
-        options = {
-          desc = "Find project file";
-        };
-      };
       "<leader>," = {
         action = "buffers";
         options = {
